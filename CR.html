@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arena 1v1 - Classement Dynamique</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animations et styles personnalisés */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 18px rgba(99, 102, 241, 0.2); }
+            50% { box-shadow: 0 0 28px rgba(99, 102, 241, 0.45); }
+        }
+        .glow-card {
+            animation: pulseGlow 4s infinite ease-in-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.25s ease-out forwards;
+        }
+        /* Scrollbar fine pour les tableaux sur mobile et desktop */
+        ::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-indigo-500 selection:text-white pb-14">
+
+    <!-- En-tête de l'application -->
+    <header class="bg-slate-900/85 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                    <!-- Icône Trophée / Duel SVG -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
+                            ARENA 1v1
+                        </h1>
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            Classement Live
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 font-medium">Trié automatiquement par % de victoire</p>
+                </div>
+            </div>
+
+            <!-- Compteur global de matchs et bouton Réinitialiser -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-xs">
+                    <span class="text-slate-400">Duels joués :</span>
+                    <span id="total-matches-badge" class="font-bold text-white">0</span>
+                </div>
+                <button onclick="openResetModal()" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer" title="Réinitialiser tous les scores">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>Réinitialiser</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Toast (remplace alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- Contenu Principal -->
+    <main class="max-w-6xl mx-auto px-4 pt-6 space-y-6">
+
+        <!-- SECTION 1 : Gestion des Joueurs -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Joueurs de la ligue</span>
+                        <span id="player-count-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">3</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Ajoutez un participant, renommez-le ou supprimez-le (minimum 2 joueurs).</p>
+                </div>
+
+                <!-- Formulaire d'ajout d'un joueur -->
+                <form id="add-player-form" onsubmit="handleAddPlayer(event)" class="flex items-center gap-2 w-full md:w-auto">
+                    <div class="relative flex-1 md:w-64">
+                        <input
+                            type="text"
+                            id="new-player-input"
+                            placeholder="Nom du nouveau joueur..."
+                            maxlength="24"
+                            class="w-full bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition"
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-sm font-semibold shadow-lg shadow-indigo-600/20 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Ajouter</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Liste des badges interactifs des joueurs -->
+            <div id="players-list-container" class="pt-4 flex flex-wrap gap-2.5">
+                <!-- Généré dynamiquement par JS -->
+            </div>
+        </section>
+
+        <!-- SECTION 2 : Saisie Rapide d'un Duel 1v1 -->
+        <section class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/30 border border-indigo-500/30 rounded-2xl p-4 sm:p-6 shadow-xl glow-card">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        <span>Enregistrer un résultat 1 vs 1</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Sélectionnez le vainqueur et le perdant du duel.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-11 gap-4 items-center">
+                <!-- Colonne Vainqueur -->
+                <div class="lg:col-span-5 bg-emerald-950/20 border border-emerald-500/30 rounded-2xl p-3.5 sm:p-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Vainqueur (+1 V)
+                        </span>
+                        <span id="selected-winner-label" class="text-xs font-semibold text-emerald-300/80">Aucun</span>
+                    </div>
+                    <div id="winner-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <!-- Généré dynamiquement -->
+                    </div>
+                </div>
+
+                <!-- Séparateur VS -->
+                <div class="lg:col-span-1 flex justify-center items-center py-1">
+                    <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-black text-xs text-slate-300 shadow-inner">
+                        VS
+                    </div>
+                </div>
+
+                <!-- Colonne Perdant -->
+                <div class="lg:col-span-5 bg-rose-950/20 border border-rose-500/30 rounded-2xl p-3.5 sm:p-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Perdant (+1 D)
+                        </span>
+                        <span id="selected-loser-label" class="text-xs font-semibold text-rose-300/80">Aucun</span>
+                    </div>
+                    <div id="loser-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <!-- Généré dynamiquement -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bouton de validation du match -->
+            <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
+                <p id="duel-preview-text" class="text-xs text-slate-400 text-center sm:text-left">
+                    Cliquez sur un joueur à gauche puis sur son adversaire à droite.
+                </p>
+                <button
+                    id="submit-match-btn"
+                    onclick="handleRecordMatch()"
+                    disabled
+                    class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-emerald-600/20 disabled:shadow-none transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Valider le duel</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SECTION 3 : Classement Général Dynamique -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 sm:p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        <span>Classement Général</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Critères : 1. % de victoire • 2. Total de parties jouées • 3. Confrontation directe
+                    </p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-950/60 text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-slate-800">
+                            <th class="py-3.5 px-4 text-center w-16">Rang</th>
+                            <th class="py-3.5 px-4">Joueur</th>
+                            <th class="py-3.5 px-3 text-center text-emerald-400">Victoires</th>
+                            <th class="py-3.5 px-3 text-center text-rose-400">Défaites</th>
+                            <th class="py-3.5 px-3 text-center">Jouées</th>
+                            <th class="py-3.5 px-4 text-right min-w-[160px]">% de Victoire</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-tbody" class="divide-y divide-slate-800/70 text-sm">
+                        <!-- Généré dynamiquement par JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECTION 4 : Matrice des Confrontations Directes (Face-à-face) -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 sm:p-6 border-b border-slate-800">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    <span>Confrontations Directes (Face-à-face)</span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Lecture par ligne : bilan <span class="text-slate-200 font-semibold">Victoires - Défaites</span> et <span class="text-slate-200 font-semibold">% de victoire</span> contre chaque adversaire.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table id="h2h-table" class="w-full text-center border-collapse">
+                    <!-- Généré dynamiquement par JS -->
+                </table>
+            </div>
+        </section>
+
+        <!-- SECTION 5 : Historique des Matchs -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Historique des duels</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Les derniers matchs apparaissent en premier. Cliquez sur la croix pour annuler un duel.</p>
+                </div>
+                <span id="history-count-label" class="text-xs font-semibold text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700">
+                    0 match
+                </span>
+            </div>
+
+            <div id="match-history-container" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+                <!-- Généré dynamiquement par JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODALE DE CONFIRMATION PERSONNALISÉE (Sans alert/confirm natifs) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-slide-in">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0 text-rose-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="modal-title" class="text-base font-bold text-white">Confirmer l'action</h3>
+                    <p id="modal-message" class="text-sm text-slate-300 mt-1.5 leading-relaxed">Êtes-vous sûr de vouloir continuer ?</p>
+                </div>
+            </div>
+            <div class="mt-6 flex items-center justify-end gap-2.5">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer">
+                    Annuler
+                </button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg shadow-rose-600/20 transition cursor-pointer">
+                    Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIQUE JAVASCRIPT COMPLÈTE -->
+    <script>
+        /**
+         * Clés de stockage localStorage pour conserver les joueurs et l'historique des matchs
+         */
+        const STORAGE_KEY_PLAYERS = 'arena1v1_players_v2';
+        const STORAGE_KEY_MATCHES = 'arena1v1_matches_v2';
+
+        /**
+         * Joueurs par défaut à l'initialisation
+         */
+        const DEFAULT_PLAYERS = [
+            { id: 'p_arthur', name: 'Arthur' },
+            { id: 'p_clement_r', name: 'Clément R' },
+            { id: 'p_clement_v', name: 'Clément V' }
+        ];
+
+        /**
+         * État global de l'application
+         */
+        let players = [];
+        let matches = [];
+        let selectedWinnerId = null;
+        let selectedLoserId = null;
+        let editingPlayerId = null;
+        let pendingConfirmAction = null;
+
+        /**
+         * Initialisation au chargement de la page
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+        });
+
+        /**
+         * Charge l'état depuis localStorage avec gestion d'erreurs
+         */
+        function loadState() {
+            try {
+                const savedPlayers = localStorage.getItem(STORAGE_KEY_PLAYERS);
+                const savedMatches = localStorage.getItem(STORAGE_KEY_MATCHES);
+
+                if (savedPlayers) {
+                    const parsedPlayers = JSON.parse(savedPlayers);
+                    if (Array.isArray(parsedPlayers) && parsedPlayers.length >= 2) {
+                        players = parsedPlayers;
+                    } else {
+                        players = [...DEFAULT_PLAYERS];
+                    }
+                } else {
+                    players = [...DEFAULT_PLAYERS];
+                }
+
+                if (savedMatches) {
+                    const parsedMatches = JSON.parse(savedMatches);
+                    matches = Array.isArray(parsedMatches) ? parsedMatches : [];
+                } else {
+                    matches = [];
+                }
+            } catch (error) {
+                console.error('Erreur lors du chargement des données :', error);
+                players = [...DEFAULT_PLAYERS];
+                matches = [];
+            }
+        }
+
+        /**
+         * Sauvegarde l'état actuel dans localStorage
+         */
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify(players));
+                localStorage.setItem(STORAGE_KEY_MATCHES, JSON.stringify(matches));
+            } catch (error) {
+                console.error('Erreur lors de la sauvegarde :', error);
+                showToast('Impossible de sauvegarder dans le navigateur.', 'error');
+            }
+        }
+
+        /**
+         * Génère un identifiant unique simple
+         */
+        function generateId(prefix = 'id') {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        }
+
+        /**
+         * Retourne le nom d'un joueur à partir de son ID
+         */
+        function getPlayerName(playerId) {
+            const player = players.find(p => p.id === playerId);
+            return player ? player.name : 'Joueur inconnu';
+        }
+
+        /**
+         * Échappe les caractères HTML pour éviter toute injection XSS
+         */
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /**
+         * Affiche une notification visuelle temporaire (Toast)
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = type === 'error'
+                ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+                : type === 'info'
+                ? 'bg-indigo-950/95 border-indigo-500/50 text-indigo-200'
+                : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200';
+
+            toast.className = `pointer-events-auto border ${colors} px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-slide-in backdrop-blur-md`;
+            toast.innerHTML = `
+                <span>${escapeHtml(message)}</span>
+                <button onclick="this.parentElement.remove()" class="text-white/60 hover:text-white cursor-pointer">&times;</button>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => toast.remove(), 250);
+                }
+            }, 3200);
+        }
+
+        /* =====================================================================
+           1. GESTION DES JOUEURS (Ajout, Renommage Inline, Suppression)
+           ===================================================================== */
+
+        /**
+         * Ajoute un nouveau joueur avec validation anti-doublon insensible à la casse
+         */
+        function handleAddPlayer(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-player-input');
+            const rawName = input.value.trim();
+
+            if (!rawName) {
+                showToast('Veuillez saisir un nom de joueur.', 'error');
+                input.focus();
+                return;
+            }
+
+            const exists = players.some(p => p.name.toLowerCase() === rawName.toLowerCase());
+            if (exists) {
+                showToast(`Le joueur "${rawName}" existe déjà dans la ligue.`, 'error');
+                input.focus();
+                return;
+            }
+
+            const newPlayer = {
+                id: generateId('player'),
+                name: rawName
+            };
+
+            players.push(newPlayer);
+            input.value = '';
+            saveState();
+            renderAll();
+            showToast(`${rawName} a rejoint l'arène !`, 'success');
+        }
+
+        /**
+         * Active le mode édition inline pour renommer un joueur
+         */
+        function startEditingPlayer(playerId) {
+            editingPlayerId = playerId;
+            renderPlayersList();
+            const inputEl = document.getElementById(`edit-input-${playerId}`);
+            if (inputEl) {
+                inputEl.focus();
+                inputEl.select();
+            }
+        }
+
+        /**
+         * Annule le renommage en cours
+         */
+        function cancelEditingPlayer() {
+            editingPlayerId = null;
+            renderPlayersList();
+        }
+
+        /**
+         * Valide et applique le nouveau nom du joueur en conservant son ID et ses matchs
+         */
+        function saveEditedPlayer(playerId) {
+            const inputEl = document.getElementById(`edit-input-${playerId}`);
+            if (!inputEl) return;
+
+            const newName = inputEl.value.trim();
+            if (!newName) {
+                showToast('Le nom du joueur ne peut pas être vide.', 'error');
+                inputEl.focus();
+                return;
+            }
+
+            const duplicate = players.some(
+                p => p.id !== playerId && p.name.toLowerCase() === newName.toLowerCase()
+            );
+            if (duplicate) {
+                showToast(`Un autre joueur porte déjà le nom "${newName}".`, 'error');
+                inputEl.focus();
+                return;
+            }
+
+            const player = players.find(p => p.id === playerId);
+            if (player) {
+                const oldName = player.name;
+                player.name = newName;
+                editingPlayerId = null;
+                saveState();
+                renderAll();
+                if (oldName !== newName) {
+                    showToast(`"${oldName}" renommé en "${newName}".`, 'info');
+                }
+            }
+        }
+
+        /**
+         * Gère la touche Entrée ou Échap lors du renommage inline
+         */
+        function handleEditKeydown(event, playerId) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveEditedPlayer(playerId);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelEditingPlayer();
+            }
+        }
+
+        /**
+         * Demande la suppression d'un joueur (minimum 2 joueurs requis)
+         */
+        function requestDeletePlayer(playerId) {
+            if (players.length <= 2) {
+                showToast('Il faut au moins 2 joueurs pour faire des duels en 1v1.', 'error');
+                return;
+            }
+
+            const player = players.find(p => p.id === playerId);
+            if (!player) return;
+
+            const playerMatchesCount = matches.filter(
+                m => m.winnerId === playerId || m.loserId === playerId
+            ).length;
+
+            if (playerMatchesCount > 0) {
+                openConfirmModal(
+                    `Supprimer ${player.name} ?`,
+                    `${player.name} a déjà participé à ${playerMatchesCount} duel(s). Sa suppression effacera également ces matchs de l'historique et recalculera les ratios.`,
+                    () => executeDeletePlayer(playerId)
+                );
+            } else {
+                executeDeletePlayer(playerId);
+            }
+        }
+
+        /**
+         * Exécute effectivement la suppression du joueur et nettoie ses matchs
+         */
+        function executeDeletePlayer(playerId) {
+            const playerName = getPlayerName(playerId);
+            players = players.filter(p => p.id !== playerId);
+            matches = matches.filter(m => m.winnerId !== playerId && m.loserId !== playerId);
+
+            if (selectedWinnerId === playerId) selectedWinnerId = null;
+            if (selectedLoserId === playerId) selectedLoserId = null;
+            if (editingPlayerId === playerId) editingPlayerId = null;
+
+            saveState();
+            renderAll();
+            showToast(`${playerName} a été retiré de la ligue.`, 'info');
+        }
+
+        /* =====================================================================
+           2. SAISIE RAPIDE DE DUEL 1v1
+           ===================================================================== */
+
+        /**
+         * Sélectionne le vainqueur (et le désélectionne du côté perdant si identique)
+         */
+        function selectWinner(playerId) {
+            selectedWinnerId = (selectedWinnerId === playerId) ? null : playerId;
+            if (selectedWinnerId && selectedLoserId === selectedWinnerId) {
+                selectedLoserId = null;
+            }
+            renderDuelSelector();
+        }
+
+        /**
+         * Sélectionne le perdant (et le désélectionne du côté vainqueur si identique)
+         */
+        function selectLoser(playerId) {
+            selectedLoserId = (selectedLoserId === playerId) ? null : playerId;
+            if (selectedLoserId && selectedWinnerId === selectedLoserId) {
+                selectedWinnerId = null;
+            }
+            renderDuelSelector();
+        }
+
+        /**
+         * Enregistre le match 1v1 et met à jour les tableaux
+         */
+        function handleRecordMatch() {
+            if (!selectedWinnerId || !selectedLoserId || selectedWinnerId === selectedLoserId) {
+                showToast('Sélectionnez un vainqueur et un perdant différents.', 'error');
+                return;
+            }
+
+            const newMatch = {
+                id: generateId('match'),
+                winnerId: selectedWinnerId,
+                loserId: selectedLoserId,
+                timestamp: Date.now()
+            };
+
+            matches.unshift(newMatch);
+            const winnerName = getPlayerName(selectedWinnerId);
+            const loserName = getPlayerName(selectedLoserId);
+
+            // Réinitialisation de la sélection pour le prochain match
+            selectedWinnerId = null;
+            selectedLoserId = null;
+
+            saveState();
+            renderAll();
+            showToast(`Victoire de ${winnerName} face à ${loserName} enregistrée !`, 'success');
+        }
+
+        /* =====================================================================
+           3. CALCUL DES STATISTIQUES & CLASSEMENT ÉQUITABLE
+           ===================================================================== */
+
+        /**
+         * Calcule les statistiques globales et le classement trié par :
+         * 1. Pourcentage de victoire décroissant
+         * 2. Nombre total de parties jouées décroissant
+         * 3. Résultat de la confrontation directe entre deux joueurs à égalité
+         */
+        function computeStandings() {
+            const statsMap = {};
+            players.forEach(p => {
+                statsMap[p.id] = {
+                    id: p.id,
+                    name: p.name,
+                    wins: 0,
+                    losses: 0,
+                    played: 0,
+                    winRate: 0
+                };
+            });
+
+            matches.forEach(m => {
+                if (statsMap[m.winnerId] && statsMap[m.loserId]) {
+                    statsMap[m.winnerId].wins += 1;
+                    statsMap[m.winnerId].played += 1;
+                    statsMap[m.loserId].losses += 1;
+                    statsMap[m.loserId].played += 1;
+                }
+            });
+
+            const list = Object.values(statsMap).map(stat => {
+                stat.winRate = stat.played > 0 ? (stat.wins / stat.played) * 100 : 0;
+                return stat;
+            });
+
+            list.sort((a, b) => {
+                // 1. Pourcentage de victoire (avec tolérance flottante)
+                if (Math.abs(b.winRate - a.winRate) > 0.0001) {
+                    return b.winRate - a.winRate;
+                }
+                // 2. Nombre de parties jouées (avantage à celui qui joue le plus à % égal)
+                if (b.played !== a.played) {
+                    return b.played - a.played;
+                }
+                // 3. Confrontation directe (Head-to-Head)
+                let aVsB = 0;
+                let bVsA = 0;
+                matches.forEach(m => {
+                    if (m.winnerId === a.id && m.loserId === b.id) aVsB++;
+                    if (m.winnerId === b.id && m.loserId === a.id) bVsA++;
+                });
+                if (bVsA !== aVsB) {
+                    return bVsA - aVsB;
+                }
+                // 4. Ordre alphabétique par défaut
+                return a.name.localeCompare(b.name, 'fr');
+            });
+
+            return list;
+        }
+
+        /* =====================================================================
+           4. RENDU DE L'INTERFACE (UI)
+           ===================================================================== */
+
+        function renderAll() {
+            renderPlayersList();
+            renderDuelSelector();
+            renderLeaderboard();
+            renderHeadToHeadMatrix();
+            renderMatchHistory();
+            updateGlobalCounters();
+        }
+
+        /**
+         * Met à jour les compteurs dans l'en-tête
+         */
+        function updateGlobalCounters() {
+            document.getElementById('player-count-badge').textContent = players.length;
+            document.getElementById('total-matches-badge').textContent = matches.length;
+            document.getElementById('history-count-label').textContent =
+                matches.length <= 1 ? `${matches.length} match` : `${matches.length} matchs`;
+        }
+
+        /**
+         * Affiche les badges des joueurs actifs (avec boutons renommer / supprimer)
+         */
+        function renderPlayersList() {
+            const container = document.getElementById('players-list-container');
+            container.innerHTML = '';
+
+            players.forEach(player => {
+                const badge = document.createElement('div');
+
+                if (editingPlayerId === player.id) {
+                    // Mode édition inline
+                    badge.className = 'flex items-center gap-1.5 bg-slate-950 border border-indigo-500 rounded-xl px-2.5 py-1.5 shadow-md';
+                    badge.innerHTML = `
+                        <input
+                            type="text"
+                            id="edit-input-${player.id}"
+                            value="${escapeHtml(player.name)}"
+                            maxlength="24"
+                            onkeydown="handleEditKeydown(event, '${player.id}')"
+                            class="bg-transparent text-sm font-semibold text-white outline-none w-32 sm:w-36"
+                        />
+                        <button onclick="saveEditedPlayer('${player.id}')" class="p-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 transition cursor-pointer" title="Valider le nom">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </button>
+                        <button onclick="cancelEditingPlayer()" class="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 transition cursor-pointer" title="Annuler">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    `;
+                } else {
+                    // Affichage normal du badge joueur
+                    const canDelete = players.length > 2;
+                    badge.className = 'flex items-center gap-2 bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 rounded-xl pl-3.5 pr-2 py-1.5 transition group';
+                    badge.innerHTML = `
+                        <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        <span class="text-sm font-semibold text-slate-100">${escapeHtml(player.name)}</span>
+                        <div class="flex items-center gap-1 ml-1 border-l border-slate-700/80 pl-1.5">
+                            <button onclick="startEditingPlayer('${player.id}')" class="p-1 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15 transition cursor-pointer" title="Renommer ${escapeHtml(player.name)}">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                </svg>
+                            </button>
+                            <button
+                                onclick="requestDeletePlayer('${player.id}')"
+                                class="p-1 rounded-lg ${canDelete ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer' : 'text-slate-600 cursor-not-allowed'}"
+                                title="${canDelete ? 'Supprimer ' + escapeHtml(player.name) : 'Minimum 2 joueurs requis'}"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                container.appendChild(badge);
+            });
+        }
+
+        /**
+         * Affiche les boutons de sélection Vainqueur / Perdant
+         */
+        function renderDuelSelector() {
+            const winnerGrid = document.getElementById('winner-buttons-grid');
+            const loserGrid = document.getElementById('loser-buttons-grid');
+            const winnerLabel = document.getElementById('selected-winner-label');
+            const loserLabel = document.getElementById('selected-loser-label');
+            const previewText = document.getElementById('duel-preview-text');
+            const submitBtn = document.getElementById('submit-match-btn');
+
+            winnerGrid.innerHTML = '';
+            loserGrid.innerHTML = '';
+
+            players.forEach(player => {
+                // Bouton côté Vainqueur
+                const isWinner = selectedWinnerId === player.id;
+                const isLoser = selectedLoserId === player.id;
+
+                const wBtn = document.createElement('button');
+                wBtn.type = 'button';
+                wBtn.onclick = () => selectWinner(player.id);
+                wBtn.className = isWinner
+                    ? 'px-3 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/25 border border-emerald-400 transition transform scale-[1.02] truncate cursor-pointer'
+                    : isLoser
+                    ? 'px-3 py-2.5 rounded-xl bg-slate-900/50 text-slate-600 border border-slate-800 text-xs sm:text-sm font-medium truncate cursor-pointer hover:border-slate-700'
+                    : 'px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-500/15 text-slate-200 hover:text-emerald-300 border border-slate-700/80 hover:border-emerald-500/40 text-xs sm:text-sm font-semibold transition truncate cursor-pointer';
+                wBtn.textContent = player.name;
+                winnerGrid.appendChild(wBtn);
+
+                // Bouton côté Perdant
+                const lBtn = document.createElement('button');
+                lBtn.type = 'button';
+                lBtn.onclick = () => selectLoser(player.id);
+                lBtn.className = isLoser
+                    ? 'px-3 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-rose-500/25 border border-rose-400 transition transform scale-[1.02] truncate cursor-pointer'
+                    : isWinner
+                    ? 'px-3 py-2.5 rounded-xl bg-slate-900/50 text-slate-600 border border-slate-800 text-xs sm:text-sm font-medium truncate cursor-pointer hover:border-slate-700'
+                    : 'px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-rose-500/15 text-slate-200 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 text-xs sm:text-sm font-semibold transition truncate cursor-pointer';
+                lBtn.textContent = player.name;
+                loserGrid.appendChild(lBtn);
+            });
+
+            winnerLabel.textContent = selectedWinnerId ? getPlayerName(selectedWinnerId) : 'Aucun';
+            loserLabel.textContent = selectedLoserId ? getPlayerName(selectedLoserId) : 'Aucun';
+
+            if (selectedWinnerId && selectedLoserId) {
+                previewText.innerHTML = `Résultat prêt : <span class="text-emerald-400 font-bold">${escapeHtml(getPlayerName(selectedWinnerId))}</span> bat <span class="text-rose-400 font-bold">${escapeHtml(getPlayerName(selectedLoserId))}</span>`;
+                submitBtn.disabled = false;
+            } else if (selectedWinnerId) {
+                previewText.innerHTML = `Vainqueur : <span class="text-emerald-400 font-bold">${escapeHtml(getPlayerName(selectedWinnerId))}</span> — Choisissez maintenant le perdant.`;
+                submitBtn.disabled = true;
+            } else if (selectedLoserId) {
+                previewText.innerHTML = `Perdant : <span class="text-rose-400 font-bold">${escapeHtml(getPlayerName(selectedLoserId))}</span> — Choisissez maintenant le vainqueur.`;
+                submitBtn.disabled = true;
+            } else {
+                previewText.textContent = 'Cliquez sur un joueur à gauche puis sur son adversaire à droite.';
+                submitBtn.disabled = true;
+            }
+        }
+
+        /**
+         * Affiche le tableau du classement général dynamique
+         */
+        function renderLeaderboard() {
+            const tbody = document.getElementById('leaderboard-tbody');
+            const standings = computeStandings();
+            tbody.innerHTML = '';
+
+            standings.forEach((stat, index) => {
+                const rank = index + 1;
+                let rankBadge = '';
+                let rowHighlight = 'hover:bg-slate-800/40 transition';
+
+                if (rank === 1 && stat.played > 0) {
+                    rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black text-xs shadow-sm">1er</span>`;
+                    rowHighlight = 'bg-amber-500/[0.04] hover:bg-amber-500/[0.08] transition';
+                } else if (rank === 2 && stat.played > 0) {
+                    rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-300/15 text-slate-200 border border-slate-400/30 font-bold text-xs">2e</span>`;
+                } else if (rank === 3 && stat.played > 0) {
+                    rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-orange-600/20 text-orange-300 border border-orange-500/30 font-bold text-xs">3e</span>`;
+                } else {
+                    rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 text-slate-400 font-bold text-xs">${rank === 1 ? '1er' : rank + 'e'}</span>`;
+                }
+
+                const formattedWinRate = stat.winRate.toFixed(1).replace('.', ',');
+                const barColor = stat.winRate >= 60
+                    ? 'from-emerald-500 to-teal-400'
+                    : stat.winRate >= 40
+                    ? 'from-indigo-500 to-purple-400'
+                    : stat.played > 0
+                    ? 'from-rose-500 to-orange-400'
+                    : 'from-slate-700 to-slate-700';
+
+                const tr = document.createElement('tr');
+                tr.className = rowHighlight;
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 text-center">${rankBadge}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                            <span>${escapeHtml(stat.name)}</span>
+                            ${rank === 1 && stat.played > 0 ? '<span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-extrabold">Leader</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3 text-center font-bold text-emerald-400">${stat.wins}</td>
+                    <td class="py-3.5 px-3 text-center font-bold text-rose-400">${stat.losses}</td>
+                    <td class="py-3.5 px-3 text-center font-semibold text-slate-300">${stat.played}</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <div class="flex flex-col items-end gap-1">
+                            <span class="font-extrabold text-sm ${stat.played > 0 ? 'text-white' : 'text-slate-500'}">
+                                ${formattedWinRate} %
+                            </span>
+                            <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r ${barColor} rounded-full transition-all duration-500" style="width: ${Math.min(100, Math.max(0, stat.winRate))}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        /**
+         * Affiche la matrice des confrontations directes (Face-à-face)
+         */
+        function renderHeadToHeadMatrix() {
+            const table = document.getElementById('h2h-table');
+            const orderedPlayers = computeStandings();
+
+            // En-tête des colonnes (adversaires)
+            let theadHtml = `
+                <thead>
+                    <tr class="bg-slate-950/60 text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-slate-800">
+                        <th class="py-3.5 px-4 text-left sticky left-0 bg-slate-950 z-10 min-w-[130px]">Joueur \\ Adv.</th>
+            `;
+            orderedPlayers.forEach(opp => {
+                theadHtml += `<th class="py-3.5 px-3 min-w-[115px] text-slate-300">vs ${escapeHtml(opp.name)}</th>`;
+            });
+            theadHtml += `</tr></thead>`;
+
+            // Lignes de la matrice
+            let tbodyHtml = `<tbody class="divide-y divide-slate-800/70 text-xs sm:text-sm">`;
+
+            orderedPlayers.forEach(rowPlayer => {
+                tbodyHtml += `
+                    <tr class="hover:bg-slate-800/30 transition">
+                        <td class="py-3.5 px-4 text-left font-bold text-white sticky left-0 bg-slate-900 z-10 border-r border-slate-800/80">
+                            ${escapeHtml(rowPlayer.name)}
+                        </td>
+                `;
+
+                orderedPlayers.forEach(colPlayer => {
+                    if (rowPlayer.id === colPlayer.id) {
+                        tbodyHtml += `
+                            <td class="py-3.5 px-3 bg-slate-950/40 text-slate-600 font-bold select-none">
+                                —
+                            </td>
+                        `;
+                    } else {
+                        let wins = 0;
+                        let losses = 0;
+                        matches.forEach(m => {
+                            if (m.winnerId === rowPlayer.id && m.loserId === colPlayer.id) wins++;
+                            if (m.winnerId === colPlayer.id && m.loserId === rowPlayer.id) losses++;
+                        });
+
+                        const total = wins + losses;
+                        const pct = total > 0 ? Math.round((wins / total) * 100) : 0;
+
+                        let cellStyle = 'text-slate-400';
+                        let badgeStyle = 'bg-slate-800/80 text-slate-400';
+
+                        if (total > 0) {
+                            if (wins > losses) {
+                                cellStyle = 'bg-emerald-500/[0.07] text-emerald-300';
+                                badgeStyle = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                            } else if (losses > wins) {
+                                cellStyle = 'bg-rose-500/[0.07] text-rose-300';
+                                badgeStyle = 'bg-rose-500/20 text-rose-300 border border-rose-500/30';
+                            } else {
+                                cellStyle = 'bg-indigo-500/[0.06] text-indigo-200';
+                                badgeStyle = 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+                            }
+                        }
+
+                        tbodyHtml += `
+                            <td class="py-3 px-3 ${cellStyle}">
+                                <div class="font-extrabold text-sm">${wins} - ${losses}</div>
+                                <div class="mt-1 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle}">
+                                    ${total > 0 ? pct + ' %' : '0 %'}
+                                </div>
+                            </td>
+                        `;
+                    }
+                });
+
+                tbodyHtml += `</tr>`;
+            });
+
+            tbodyHtml += `</tbody>`;
+            table.innerHTML = theadHtml + tbodyHtml;
+        }
+
+        /**
+         * Affiche l'historique des duels avec bouton d'annulation individuelle
+         */
+        function renderMatchHistory() {
+            const container = document.getElementById('match-history-container');
+
+            if (matches.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-800 bg-slate-950/30">
+                        <p class="text-sm font-medium text-slate-400">Aucun duel enregistré pour le moment.</p>
+                        <p class="text-xs text-slate-500 mt-1">Utilisez le panneau ci-dessus pour saisir votre première partie !</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            matches.forEach((match, idx) => {
+                const winnerName = getPlayerName(match.winnerId);
+                const loserName = getPlayerName(match.loserId);
+                const dateObj = new Date(match.timestamp);
+                const timeFormatted = dateObj.toLocaleDateString('fr-FR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between gap-3 bg-slate-950/70 hover:bg-slate-800/60 border border-slate-800/90 rounded-xl px-3.5 py-2.5 transition';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="text-[11px] font-bold text-slate-500 w-7 shrink-0">#${matches.length - idx}</span>
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm truncate">
+                            <span class="font-bold text-emerald-400">${escapeHtml(winnerName)}</span>
+                            <span class="text-slate-500 text-xs px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">a battu</span>
+                            <span class="font-semibold text-rose-400">${escapeHtml(loserName)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="hidden sm:inline text-[11px] text-slate-500">${timeFormatted}</span>
+                        <button
+                            onclick="deleteSingleMatch('${match.id}')"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
+                            title="Annuler ce duel"
+                        >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        /**
+         * Supprime un match précis de l'historique
+         */
+        function deleteSingleMatch(matchId) {
+            matches = matches.filter(m => m.id !== matchId);
+            saveState();
+            renderAll();
+            showToast('Duel annulé et classement mis à jour.', 'info');
+        }
+
+        /* =====================================================================
+           5. MODALE DE CONFIRMATION PERSONNALISÉE
+           ===================================================================== */
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            pendingConfirmAction = onConfirm;
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+            confirmBtn.onclick = () => {
+                if (typeof pendingConfirmAction === 'function') {
+                    pendingConfirmAction();
+                }
+                closeConfirmModal();
+            };
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmAction = null;
+        }
+
+        /**
+         * Ouvre la confirmation pour remettre tous les scores à zéro
+         */
+        function openResetModal() {
+            if (matches.length === 0) {
+                showToast('Les scores sont déjà à zéro.', 'info');
+                return;
+            }
+
+            openConfirmModal(
+                'Réinitialiser tous les scores ?',
+                'Cette action effacera tout l’historique des duels et remettra les compteurs à 0 (les joueurs inscrits seront conservés).',
+                () => {
+                    matches = [];
+                    selectedWinnerId = null;
+                    selectedLoserId = null;
+                    saveState();
+                    renderAll();
+                    showToast('Tous les scores ont été remis à zéro.', 'info');
+                }
+            );
+        }
+    </script>
+</body>
+</html>
